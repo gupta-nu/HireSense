@@ -139,11 +139,33 @@ HireSense supports multiple AI providers with automatic fallback:
 The system uses a multi-provider AI architecture with automatic fallback:
 
 ```
-User Input → Next.js API Route → AI Provider Manager → Response Parser → Frontend
-                                      ↓
-                            [Groq → OpenAI → Demo Mode]
-                                      ↓
-                              Content Moderation
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│  👤 User Input   │───▶│  🔗 Next.js     │───▶│  🤖 AI Provider │
+│  Interview Q&A  │    │  API Route      │    │  Manager        │
+│                 │    │  /analyze       │    │  (Multi-LLM)    │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                │                       │
+                                ▼                       ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │  📊 Response    │    │  ⚡ Groq AI      │
+                       │  Parser &       │    │  (Primary)      │
+                       │  Validator      │    │  14.4k req/day  │
+                       └─────────────────┘    └─────────────────┘
+                                │                       │
+                                ▼                       ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │  🎯 Frontend    │    │  🔄 Fallback    │
+                       │  Interview      │◀───│  OpenAI →       │
+                       │  Simulator      │    │  Anthropic →    │
+                       │  (React)        │    │  Demo Mode      │
+                       └─────────────────┘    └─────────────────┘
+                                │
+                                ▼
+                       ┌─────────────────┐
+                       │  🛡️ Content     │
+                       │  Moderation     │
+                       │  & Safety       │
+                       └─────────────────┘
 ```
 
 ### Key Components
