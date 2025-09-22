@@ -1,17 +1,38 @@
 {
   "name": "hiresense",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "AI-powered interview coach that provides real-time feedback and practice for job interviews",
   "private": true,
+  "author": "Your Name",
+  "license": "MIT",
+  "keywords": [
+    "interview",
+    "ai",
+    "job-preparation",
+    "career",
+    "nextjs",
+    "groq",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gupta-nu/HireSense.git"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.63.0",
+    "@google/generative-ai": "^0.24.1",
     "@heroicons/react": "^2.2.0",
+    "@langchain/core": "^0.3.77",
     "@langchain/openai": "^0.6.13",
     "clsx": "^2.1.1",
+    "groq-sdk": "^0.32.0",
     "langchain": "^0.3.34",
     "lucide-react": "^0.544.0",
     "next": "15.5.3",

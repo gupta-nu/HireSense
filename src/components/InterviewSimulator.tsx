@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { InterviewQuestion, InterviewFeedback } from '@/types/interview';
 import { getRandomQuestion } from '@/lib/interview-utils';
 import { Mic, MicOff, Send, RefreshCw, Clock } from 'lucide-react';
@@ -10,17 +10,24 @@ interface InterviewSimulatorProps {
 }
 
 export default function InterviewSimulator({ initialQuestion }: InterviewSimulatorProps) {
-  const [currentQuestion, setCurrentQuestion] = useState<InterviewQuestion>(
-    initialQuestion || getRandomQuestion()
-  );
+  const [currentQuestion, setCurrentQuestion] = useState<InterviewQuestion | null>(null);
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [timer, setTimer] = useState(0);
 
+  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
+  // Initialize question on client side to avoid hydration mismatch
+  useEffect(() => {
+    if (!currentQuestion) {
+      setCurrentQuestion(initialQuestion || getRandomQuestion());
+    }
+  }, [initialQuestion, currentQuestion]);
+
   const analyzeAnswer = async () => {
-    if (!answer.trim()) {
+    if (!answer.trim() || !currentQuestion) {
       alert('Please provide an answer before submitting.');
       return;
     }
@@ -43,12 +50,26 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
 
       if (data.success) {
         setFeedback(data.feedback);
+        
+        // Show warning if using fallback mode
+        if (data.warning) {
+          console.warn('API Warning:', data.warning);
+        }
       } else {
-        alert(data.error || 'Failed to analyze answer');
+        // Handle specific error types
+        if (data.errorType === 'quota_exceeded') {
+          alert(`❌ OpenAI Quota Exceeded\n\n${data.error}\n\nSolutions:\n• Check your OpenAI billing at https://platform.openai.com/account/billing\n• Add a payment method if using free credits\n• Wait for quota reset if on a paid plan`);
+        } else if (data.errorType === 'invalid_api_key') {
+          alert(`❌ API Key Issue\n\n${data.error}\n\nSolutions:\n• Check your .env.local file\n• Verify your API key at https://platform.openai.com/api-keys\n• Restart the development server`);
+        } else if (data.errorType === 'rate_limit') {
+          alert(`❌ Rate Limited\n\n${data.error}\n\nPlease wait a moment before trying again.`);
+        } else {
+          alert(`❌ Error: ${data.error}`);
+        }
       }
     } catch (error) {
       console.error('Error analyzing answer:', error);
-      alert('An error occurred while analyzing your answer. Please try again.');
+      alert('❌ Network Error\n\nFailed to connect to the analysis service. Please check your internet connection and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -61,11 +82,17 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
     setTimer(0);
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 8) return 'text-green-600';
-    if (score >= 6) return 'text-yellow-600';
-    return 'text-red-600';
-  };
+  // Show loading state while question is being initialized
+  if (!currentQuestion) {
+    return (
+      <div className="max-w-4xl mx-auto p-6 space-y-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Interview Coach</h1>
+          <p className="text-gray-600">Loading interview question...</p>
+        </div>
+      </div>
+    );
+  }
 
   const getScoreBadgeColor = (score: number) => {
     if (score >= 8) return 'bg-green-100 text-green-800';
@@ -79,6 +106,11 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
       <div className="text-center">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Interview Coach</h1>
         <p className="text-gray-600">Practice interviews and get instant AI-powered feedback</p>
+        {isDemoMode && (
+          <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+            Demo Mode - Using simulated AI feedback
+          </div>
+        )}
       </div>
 
       {/* Question Card */}

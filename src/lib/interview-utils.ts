@@ -48,7 +48,7 @@ export function getRandomQuestion(category?: string) {
     const questions = SAMPLE_QUESTIONS[category as keyof typeof SAMPLE_QUESTIONS];
     return {
       id: Math.random().toString(36).substr(2, 9),
-      category: category as any,
+      category: category as 'general' | 'behavioral' | 'technical' | 'situational',
       difficulty: 'medium' as const,
       question: questions[Math.floor(Math.random() * questions.length)],
       tags: [category]
