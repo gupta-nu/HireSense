@@ -1,4 +1,4 @@
-#  HireSense - AI Interview Coach
+# HireSense - AI Interview Coach
 
 [![Next.js](https://img.shields.io/badge/Next.js-15.5.3-black)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)](https://www.typescriptlang.org/)
@@ -6,58 +6,46 @@
 [![Groq AI](https://img.shields.io/badge/Groq_AI-Powered-orange)](https://groq.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**HireSense** is an AI-powered interview coaching platform that provides real-time feedback, content moderation, and personalized suggestions to help job seekers ace their interviews.
+HireSense is an AI-powered interview coaching platform that provides real-time feedback, content moderation, and personalized suggestions to help job seekers improve their interview performance.
 
-##  Features
+## Features
 
-###  **AI-Powered Analysis**
-- **Multi-Provider Support**: Groq (primary), OpenAI, Anthropic, Google AI
-- **Real-time Feedback**: Instant scoring and detailed analysis (1-10 scale)
-- **Smart Fallback**: Automatic provider switching with demo mode backup
+### AI-Powered Analysis
+- Multi-provider support: Groq (primary), OpenAI, Anthropic, Google AI
+- Real-time feedback with detailed scoring (1-10 scale)
+- Smart fallback system with automatic provider switching
 
-###  **Content Moderation**
-- **Inappropriate Content Detection**: Advanced filtering for unprofessional responses
-- **Professional Standards**: Ensures interview-appropriate communication
-- **Safety First**: Protects against harmful or threatening content
+### Content Moderation
+- Advanced filtering for inappropriate or unprofessional responses
+- Professional standards enforcement for interview scenarios
+- Safety mechanisms to prevent harmful content
 
-###  **Comprehensive Feedback**
-- **Detailed Scoring**: Strengths, weaknesses, and actionable suggestions
-- **Category-Specific**: Tailored feedback for behavioral, technical, and situational questions
-- **Professional Insights**: Industry-standard interview evaluation criteria
+### Comprehensive Feedback
+- Detailed scoring with strengths, weaknesses, and actionable suggestions
+- Category-specific feedback for behavioral, technical, and situational questions
+- Industry-standard interview evaluation criteria
 
-###  **Performance & Reliability**
-- **Lightning Fast**: Sub-second response times with Groq AI
-- **Highly Available**: 99.9% uptime with robust error handling
-- **Scalable Architecture**: Built on Next.js 15 with modern best practices
+### Performance & Reliability
+- Sub-second response times with Groq AI
+- High availability with robust error handling
+- Scalable architecture built on Next.js 15
 
-### Sample Interaction:
-```
-Question: "Tell me about a time you faced a challenging situation at work."
-
-Response: "I led a project that was behind schedule. I organized daily standups, 
-redistributed tasks based on team strengths, and communicated transparently 
-with stakeholders. We delivered on time and improved team collaboration."
-
-AI Feedback:
-✅ Score: 8/10
-💪 Strengths: Clear structure, leadership demonstration, measurable outcome
-🎯 Suggestions: Add specific metrics, mention lessons learned
-```
-
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
-- **Node.js** 18+ and npm
-- **Groq API Key** (free tier: 14,400 requests/day)
+- Node.js 18+ and npm
+- Groq API key (free tier: 14,400 requests/day)
 
-### 1. Clone & Install
+### Installation
+
+1. **Clone and install dependencies:**
 ```bash
 git clone https://github.com/gupta-nu/HireSense.git
 cd HireSense
 npm install
 ```
 
-### 2. Environment Setup
+2. **Environment setup:**
 ```bash
 cp .env.example .env.local
 ```
@@ -76,13 +64,14 @@ GOOGLE_API_KEY=your_google_ai_key_here
 NEXT_PUBLIC_DEMO_MODE=false
 ```
 
-### 3. Run Development Server
+3. **Start development server:**
 ```bash
 npm run dev
 ```
 
-Visit `http://localhost:3000` and start pr
-## 🔧 Configuration
+Visit `http://localhost:3000` to start practicing interviews.
+
+## Configuration
 
 ### AI Providers
 
@@ -90,25 +79,24 @@ HireSense supports multiple AI providers with automatic fallback:
 
 | Provider | Speed | Free Tier | Best For |
 |----------|-------|-----------|----------|
-| **Groq** ⭐ | Fastest | 14,400/day | Primary choice |
+| **Groq** | Fastest | 14,400/day | Primary choice |
 | **OpenAI** | Fast | Limited | High quality |
 | **Anthropic** | Good | Limited | Detailed analysis |
 | **Google AI** | Good | Generous | Backup option |
 
 ### Getting API Keys
 
-#### Groq (Recommended - FREE)
+**Groq (Recommended - FREE):**
 1. Visit [console.groq.com](https://console.groq.com/keys)
 2. Sign up with Google/GitHub
 3. Create API key (starts with `gsk_`)
-4. 14,400 free requests/day!
 
-#### OpenAI (Optional)
+**OpenAI (Optional):**
 1. Visit [platform.openai.com](https://platform.openai.com/api-keys)
 2. Create account and add billing
 3. Generate API key (starts with `sk-`)
 
-## 📡 API Reference
+## API Reference
 
 ### Interview Analysis Endpoint
 
@@ -146,22 +134,16 @@ HireSense supports multiple AI providers with automatic fallback:
 }
 ```
 
-## 🏗️ Architecture
+## Architecture
 
-```mermaid
-graph TD
-    A[User Input] --> B[Next.js API Route]
-    B --> C{AI Provider Manager}
-    C --> D[Groq AI - Primary]
-    C --> E[OpenAI - Fallback]
-    C --> F[Content Moderation]
-    C --> G[Demo Mode]
-    D --> H[Response Parser]
-    E --> H
-    F --> H
-    G --> H
-    H --> I[JSON Response]
-    I --> J[React Frontend]
+The system uses a multi-provider AI architecture with automatic fallback:
+
+```
+User Input → Next.js API Route → AI Provider Manager → Response Parser → Frontend
+                                      ↓
+                            [Groq → OpenAI → Demo Mode]
+                                      ↓
+                              Content Moderation
 ```
 
 ### Key Components
@@ -171,7 +153,7 @@ graph TD
 - **Response Parser**: Standardized feedback format validation
 - **Interview Simulator**: React component for user interaction
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 HireSense/
@@ -192,29 +174,29 @@ HireSense/
 ├── public/                           # Static assets
 ├── .env.example                      # Environment template
 ├── package.json                      # Dependencies
-└── README.md                         # This file
+└── README.md                         # Documentation
 ```
 
+## Contributing
 
+We welcome contributions! Please read our [Contributing Guidelines](CONTRIBUTING.md) for details on:
 
-## 🤝 Contributing
+- Code style and standards
+- Development workflow
+- Pull request process
+- Issue reporting
 
-We welcome contributions! Here's how to get started:
+### Development Setup
 
-1. **Fork** the repository
-2. **Create** a feature branch (`git checkout -b feature/amazing-feature`)
-3. **Commit** your changes (`git commit -m 'Add amazing feature'`)
-4. **Push** to the branch (`git push origin feature/amazing-feature`)
-5. **Open** a Pull Request
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make your changes and add tests
+4. Commit your changes (`git commit -m 'Add amazing feature'`)
+5. Push to the branch (`git push origin feature/amazing-feature`)
+6. Open a Pull Request
 
-### Development Guidelines
-
-- Follow TypeScript best practices
-- Add tests for new features
-- Update documentation as needed
-- Follow conventional commit messages
-
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
 
