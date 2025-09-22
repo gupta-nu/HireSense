@@ -1,4 +1,4 @@
-# 🎯 HireSense - AI Interview Coach
+#  HireSense - AI Interview Coach
 
 [![Next.js](https://img.shields.io/badge/Next.js-15.5.3-black)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)](https://www.typescriptlang.org/)
@@ -8,33 +8,27 @@
 
 **HireSense** is an AI-powered interview coaching platform that provides real-time feedback, content moderation, and personalized suggestions to help job seekers ace their interviews.
 
-![HireSense Demo](https://via.placeholder.com/800x400/1e293b/ffffff?text=HireSense+Interview+Coach)
+##  Features
 
-## ✨ Features
-
-### 🤖 **AI-Powered Analysis**
+###  **AI-Powered Analysis**
 - **Multi-Provider Support**: Groq (primary), OpenAI, Anthropic, Google AI
 - **Real-time Feedback**: Instant scoring and detailed analysis (1-10 scale)
 - **Smart Fallback**: Automatic provider switching with demo mode backup
 
-### 🛡️ **Content Moderation**
+###  **Content Moderation**
 - **Inappropriate Content Detection**: Advanced filtering for unprofessional responses
 - **Professional Standards**: Ensures interview-appropriate communication
 - **Safety First**: Protects against harmful or threatening content
 
-### 📊 **Comprehensive Feedback**
+###  **Comprehensive Feedback**
 - **Detailed Scoring**: Strengths, weaknesses, and actionable suggestions
 - **Category-Specific**: Tailored feedback for behavioral, technical, and situational questions
 - **Professional Insights**: Industry-standard interview evaluation criteria
 
-### 🚀 **Performance & Reliability**
+###  **Performance & Reliability**
 - **Lightning Fast**: Sub-second response times with Groq AI
 - **Highly Available**: 99.9% uptime with robust error handling
 - **Scalable Architecture**: Built on Next.js 15 with modern best practices
-
-## 🎥 Demo
-
-> **Try it live**: [HireSense Demo](https://your-demo-url.vercel.app)
 
 ### Sample Interaction:
 ```
@@ -87,8 +81,7 @@ NEXT_PUBLIC_DEMO_MODE=false
 npm run dev
 ```
 
-Visit `http://localhost:3000` and start practicing! 🎉
-
+Visit `http://localhost:3000` and start pr
 ## 🔧 Configuration
 
 ### AI Providers
@@ -202,20 +195,7 @@ HireSense/
 └── README.md                         # This file
 ```
 
-## 🚀 Deployment
 
-### Vercel (Recommended)
-
-1. Push to GitHub
-2. Connect to [Vercel](https://vercel.com)
-3. Add environment variables
-4. Deploy automatically
-
-### Other Platforms
-
-- **Netlify**: Full Next.js support
-- **Railway**: Easy deployment with databases
-- **Docker**: Use the provided Dockerfile
 
 ## 🤝 Contributing
 
@@ -238,21 +218,3 @@ We welcome contributions! Here's how to get started:
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
-
-- [Groq](https://groq.com/) for blazing-fast AI inference
-- [Next.js](https://nextjs.org/) for the amazing React framework
-- [Tailwind CSS](https://tailwindcss.com/) for beautiful styling
-- [Anthropic](https://anthropic.com/), [OpenAI](https://openai.com/), and [Google AI](https://ai.google.dev/) for AI capabilities
-
-## 📞 Support
-
-- **GitHub Issues**: [Report bugs or request features](https://github.com/gupta-nu/HireSense/issues)
-- **Discussions**: [Community discussions](https://github.com/gupta-nu/HireSense/discussions)
-- **Email**: [your-email@example.com](mailto:your-email@example.com)
-
----
-
-**Made with ❤️ by [Your Name](https://github.com/gupta-nu)**
-
-**⭐ Star this repo if HireSense helped you land your dream job!**
