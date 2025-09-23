@@ -2,13 +2,34 @@ import { NextRequest, NextResponse } from 'next/server';
 import { analyzeInterviewAnswerMultiProvider, aiProviderManager } from '@/lib/ai-providers-simple';
 import { generateDemoFeedback } from '@/lib/demo-feedback';
 import { AnalyzeAnswerResponse } from '@/types/interview';
+import { saveInterviewSession } from '@/lib/database';
 
 export async function POST(request: NextRequest) {
-  let requestData: { question: string; answer: string; category: string } | null = null;
+  let requestData: { 
+    question: string; 
+    answer: string; 
+    category: string;
+    questionId?: string;
+    duration?: number;
+    userId?: string;
+    isAudioAnswer?: boolean;
+    audioPath?: string;
+    transcript?: string;
+  } | null = null;
   
   try {
     requestData = await request.json();
-    const { question, answer, category } = requestData!;
+    const { 
+      question, 
+      answer, 
+      category, 
+      questionId, 
+      duration = 0,
+      userId,
+      isAudioAnswer = false,
+      audioPath,
+      transcript
+    } = requestData!;
 
     // Validate input
     if (!question || !answer) {
@@ -29,6 +50,7 @@ export async function POST(request: NextRequest) {
     const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
     
     let feedback;
+    let aiProvider = 'demo';
     
     if (isDemoMode) {
       // Use enhanced demo feedback with content moderation
@@ -48,7 +70,32 @@ export async function POST(request: NextRequest) {
       } else {
         // Use multi-provider system with fallback
         feedback = await analyzeInterviewAnswerMultiProvider(question, answer, category);
+        aiProvider = availableProviders[0]; // Primary provider used
       }
+    }
+
+    // Save session to database
+    try {
+      const sessionData = {
+        userId,
+        questionId: questionId || `q_${Date.now()}`,
+        question,
+        answer: transcript || answer, // Use transcript if available
+        category,
+        difficulty: 'medium', // Default difficulty
+        duration,
+        isAudioAnswer,
+        audioPath,
+        transcript,
+        feedback,
+        aiProvider
+      };
+
+      const session = await saveInterviewSession(sessionData);
+      console.log('Session saved with ID:', session.id);
+    } catch (dbError) {
+      console.error('Failed to save session to database:', dbError);
+      // Continue without failing the request
     }
 
     const response: AnalyzeAnswerResponse = {

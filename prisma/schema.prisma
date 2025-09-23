@@ -1,0 +1,98 @@
+// This is your Prisma schema file.
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model for tracking interview progress
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  sessions  InterviewSession[]
+  progress  UserProgress?
+  
+  @@map("users")
+}
+
+// Interview session data
+model InterviewSession {
+  id            String   @id @default(cuid())
+  userId        String?
+  questionId    String
+  question      String
+  answer        String
+  category      String
+  difficulty    String
+  duration      Int      // seconds
+  isAudioAnswer Boolean  @default(false)
+  audioPath     String?  // path to audio file if recorded
+  transcript    String?  // Whisper transcription if audio
+  
+  // AI Feedback
+  score         Int
+  strengths     String   // JSON array
+  weaknesses    String   // JSON array  
+  suggestions   String   // JSON array
+  overallFeedback String
+  aiProvider    String   // which AI provided feedback
+  
+  createdAt     DateTime @default(now())
+  
+  // Relationships
+  user          User?    @relation(fields: [userId], references: [id])
+  
+  @@map("interview_sessions")
+}
+
+// User progress analytics
+model UserProgress {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  totalSessions   Int      @default(0)
+  averageScore    Float    @default(0)
+  
+  // Category performance
+  behavioralAvg   Float    @default(0)
+  technicalAvg    Float    @default(0)
+  situationalAvg  Float    @default(0)
+  generalAvg      Float    @default(0)
+  
+  // Improvement tracking
+  improvementAreas String  // JSON array
+  strengths       String   // JSON array
+  
+  // Weekly/Monthly analytics
+  weeklyGoal      Int      @default(5)   // sessions per week
+  monthlyGoal     Int      @default(20)  // sessions per month
+  
+  lastSessionAt   DateTime?
+  updatedAt       DateTime @updatedAt
+  
+  // Relationships
+  user            User     @relation(fields: [userId], references: [id])
+  
+  @@map("user_progress")
+}
+
+// Audio recordings for Whisper transcription
+model AudioRecording {
+  id          String   @id @default(cuid())
+  sessionId   String?
+  filePath    String
+  transcript  String?
+  duration    Int      // seconds
+  createdAt   DateTime @default(now())
+  
+  @@map("audio_recordings")
+}

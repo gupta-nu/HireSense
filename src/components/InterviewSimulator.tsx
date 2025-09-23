@@ -1,30 +1,265 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { InterviewQuestion, InterviewFeedback } from '@/types/interview';
 import { getRandomQuestion } from '@/lib/interview-utils';
-import { Mic, MicOff, Send, RefreshCw, Clock } from 'lucide-react';
+import { Mic, MicOff, Send, RefreshCw, Clock, BarChart3, Volume2 } from 'lucide-react';
+import ProgressDashboard from './ProgressDashboard';
+
+// Declare global interface for speech recognition
+declare global {
+  interface Window {
+    SpeechRecognition: unknown;
+    webkitSpeechRecognition: unknown;
+  }
+}
 
 interface InterviewSimulatorProps {
   initialQuestion?: InterviewQuestion;
+  userId?: string;
 }
 
-export default function InterviewSimulator({ initialQuestion }: InterviewSimulatorProps) {
+export default function InterviewSimulator({ initialQuestion, userId }: InterviewSimulatorProps) {
   const [currentQuestion, setCurrentQuestion] = useState<InterviewQuestion | null>(null);
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [timer, setTimer] = useState(0);
+  const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [isAudioMode, setIsAudioMode] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
+  const [useBrowserSpeech, setUseBrowserSpeech] = useState(false);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const speechRecognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
-  // Initialize question on client side to avoid hydration mismatch
+  // Initialize question and start session timer
   useEffect(() => {
     if (!currentQuestion) {
       setCurrentQuestion(initialQuestion || getRandomQuestion());
+      setSessionStartTime(new Date());
     }
   }, [initialQuestion, currentQuestion]);
+
+  // Timer for answer duration
+  useEffect(() => {
+    if (sessionStartTime && !feedback) {
+      timerRef.current = setInterval(() => {
+        setTimer(Math.floor((Date.now() - sessionStartTime.getTime()) / 1000));
+      }, 1000);
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
+    }
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [sessionStartTime, feedback]);
+
+  // Audio recording functions
+  const startRecording = async () => {
+    try {
+      // Check if browser speech recognition is available and preferred
+      const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+      
+      if (useBrowserSpeech && SpeechRecognitionClass) {
+        startBrowserSpeechRecognition();
+        return;
+      }
+      
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: { 
+          echoCancellation: true,
+          noiseSuppression: true,
+          sampleRate: 44100
+        } 
+      });
+      
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'audio/webm;codecs=opus'
+      });
+      
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        setAudioBlob(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+        
+        // Automatically transcribe when recording stops
+        await transcribeAudio(audioBlob);
+      };
+
+      mediaRecorder.start(1000); // Collect data every second
+      setIsRecording(true);
+      setIsAudioMode(true);
+      
+      if (!sessionStartTime) {
+        setSessionStartTime(new Date());
+      }
+    } catch (error) {
+      console.error('Error starting recording:', error);
+      alert('Could not access microphone. Please check permissions and try again.');
+    }
+  };
+
+  const startBrowserSpeechRecognition = () => {
+    const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognitionClass) {
+      alert('Speech recognition not supported in this browser. Using microphone recording instead.');
+      setUseBrowserSpeech(false);
+      startRecording();
+      return;
+    }
+
+    const recognition = new (SpeechRecognitionClass as new() => {
+      continuous: boolean;
+      interimResults: boolean;
+      lang: string;
+      onstart: () => void;
+      onresult: (event: { 
+        resultIndex: number; 
+        results: { 
+          length: number; 
+          [key: number]: { 
+            isFinal: boolean; 
+            [key: number]: { transcript: string } 
+          } 
+        } 
+      }) => void;
+      onerror: (event: { error: string }) => void;
+      onend: () => void;
+      start: () => void;
+      stop: () => void;
+    })();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      setIsRecording(true);
+      setIsAudioMode(true);
+      if (!sessionStartTime) {
+        setSessionStartTime(new Date());
+      }
+    };
+
+    recognition.onresult = (event: { resultIndex: number; results: { length: number; [key: number]: { isFinal: boolean; [key: number]: { transcript: string } } } }) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          transcript += event.results[i][0].transcript + ' ';
+        }
+      }
+      if (transcript) {
+        setAnswer(prev => prev + transcript);
+      }
+    };
+
+    recognition.onerror = (event: { error: string }) => {
+      console.error('Speech recognition error:', event.error);
+      setIsRecording(false);
+      if (event.error === 'not-allowed') {
+        alert('Microphone access denied. Please enable microphone permissions and try again.');
+      } else {
+        alert('Speech recognition failed. You can type your answer instead.');
+      }
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+    };
+
+    speechRecognitionRef.current = recognition;
+    recognition.start();
+  };
+
+  const stopRecording = () => {
+    if (speechRecognitionRef.current && useBrowserSpeech) {
+      speechRecognitionRef.current.stop();
+      setIsRecording(false);
+    } else if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const transcribeAudio = async (blob?: Blob) => {
+    const audioToTranscribe = blob || audioBlob;
+    if (!audioToTranscribe) return;
+
+    setIsTranscribing(true);
+    const formData = new FormData();
+    formData.append('audio', audioToTranscribe, 'interview-answer.webm');
+
+    // Smart cascade of transcription services
+    const transcriptionServices = [
+      { name: 'Groq Whisper', endpoint: '/api/audio/transcribe-groq', description: 'Fast & Free' },
+      { name: 'Hugging Face', endpoint: '/api/audio/transcribe-hf', description: 'Free tier available' },
+      { name: 'AssemblyAI', endpoint: '/api/audio/transcribe-assemblyai', description: 'High quality' },
+      { name: 'OpenAI Whisper', endpoint: '/api/audio/transcribe', description: 'Premium service' }
+    ];
+
+    let transcriptionSuccess = false;
+    let lastError = '';
+
+    for (const service of transcriptionServices) {
+      try {
+        console.log(`Trying ${service.name} transcription...`);
+        
+        const response = await fetch(service.endpoint, {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+          console.log(`✅ ${service.name} transcription successful!`);
+          setAnswer(data.transcription || data.transcript);
+          setAudioBlob(null); // Clear audio after successful transcription
+          transcriptionSuccess = true;
+          break;
+        } else {
+          console.log(`❌ ${service.name} failed:`, data.error);
+          lastError = data.error || 'Unknown error';
+          
+          // Don't continue if it's a configuration issue
+          if (data.error?.includes('API key not configured')) {
+            continue; // Try next service
+          }
+        }
+      } catch (error: unknown) {
+        const err = error as { message?: string };
+        console.log(`❌ ${service.name} error:`, err.message);
+        lastError = err.message || 'Unknown error';
+        continue; // Try next service
+      }
+    }
+
+    if (!transcriptionSuccess) {
+      // All services failed, fallback to browser speech recognition for future
+      setUseBrowserSpeech(true);
+      alert(`🎤 All transcription services failed: ${lastError}\n\nSwitching to browser speech recognition for future recordings.\nYou can also type your answer manually below.`);
+    }
+
+    setIsTranscribing(false);
+  };
 
   const analyzeAnswer = async () => {
     if (!answer.trim() || !currentQuestion) {
@@ -33,17 +268,30 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
     }
 
     setIsLoading(true);
+    const analysisStartTime = Date.now();
+    
     try {
+      const sessionDuration = sessionStartTime 
+        ? Math.floor((Date.now() - sessionStartTime.getTime()) / 1000)
+        : 0;
+
+      const requestBody = {
+        question: currentQuestion.question,
+        answer: answer.trim(),
+        category: currentQuestion.category,
+        questionId: currentQuestion.id,
+        duration: sessionDuration,
+        userId: userId || undefined,
+        isAudioAnswer: isAudioMode,
+        audioPath: audioBlob ? 'audio-recorded' : undefined
+      };
+
       const response = await fetch('/api/interview/analyze', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          question: currentQuestion.question,
-          answer: answer.trim(),
-          category: currentQuestion.category,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const data = await response.json();
@@ -55,6 +303,9 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
         if (data.warning) {
           console.warn('API Warning:', data.warning);
         }
+
+        const analysisTime = Date.now() - analysisStartTime;
+        console.log(`Analysis completed in ${analysisTime}ms`);
       } else {
         // Handle specific error types
         if (data.errorType === 'quota_exceeded') {
@@ -80,6 +331,14 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
     setAnswer('');
     setFeedback(null);
     setTimer(0);
+    setSessionStartTime(new Date());
+    setAudioBlob(null);
+    setIsAudioMode(false);
+    
+    // Stop recording if active
+    if (isRecording) {
+      stopRecording();
+    }
   };
 
   // Show loading state while question is being initialized
@@ -106,12 +365,28 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
       <div className="text-center">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Interview Coach</h1>
         <p className="text-gray-600">Practice interviews and get instant AI-powered feedback</p>
-        {isDemoMode && (
-          <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
-            Demo Mode - Using simulated AI feedback
-          </div>
-        )}
+        <div className="flex items-center justify-center gap-4 mt-3">
+          {isDemoMode && (
+            <div className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+              Demo Mode - Using simulated AI feedback
+            </div>
+          )}
+          {userId && (
+            <button
+              onClick={() => setShowProgress(!showProgress)}
+              className="inline-flex items-center space-x-2 px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 hover:bg-green-200 transition-colors"
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>{showProgress ? 'Hide' : 'View'} Progress</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Progress Dashboard */}
+      {userId && (
+        <ProgressDashboard userId={userId} isVisible={showProgress} />
+      )}
 
       {/* Question Card */}
       <div className="bg-white rounded-lg shadow-md p-6 border border-gray-200">
@@ -155,33 +430,85 @@ export default function InterviewSimulator({ initialQuestion }: InterviewSimulat
         <textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Type your answer here... Aim for a detailed response that demonstrates your skills and experience."
-          className="w-full h-40 p-4 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          disabled={isLoading}
+          placeholder={
+            isTranscribing 
+              ? "Converting your voice to text..."
+              : isRecording 
+                ? "Recording your voice answer... Stop recording when finished."
+                : "Type your answer here or use the microphone to record your response. Your voice will be automatically converted to text."
+          }
+          className="w-full h-40 p-4 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
+          disabled={isLoading || isRecording || isTranscribing}
         />
         
         <div className="flex items-center justify-between mt-4">
           <div className="flex items-center space-x-2">
-            <button
-              onClick={() => setIsRecording(!isRecording)}
-              className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                isRecording 
-                  ? 'bg-red-100 text-red-700 hover:bg-red-200' 
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-              disabled={isLoading}
-            >
-              {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              <span>{isRecording ? 'Stop Recording' : 'Voice Answer'}</span>
-            </button>
+            {/* Audio Recording Controls */}
+            {!isRecording ? (
+              <div className="flex items-center space-x-2">
+                {useBrowserSpeech && (
+                  <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                    Browser Speech
+                  </span>
+                )}
+                <button
+                  onClick={startRecording}
+                  className="flex items-center space-x-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors"
+                  disabled={isLoading || isTranscribing}
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>{useBrowserSpeech ? 'Start Speaking' : 'Record Answer'}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={stopRecording}
+                className="flex items-center space-x-2 px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
+              >
+                <MicOff className="w-4 h-4" />
+                <span>{useBrowserSpeech ? 'Stop Speaking' : 'Stop Recording'}</span>
+              </button>
+            )}
+
+            {/* Audio Processing - Only show if transcription failed */}
+            {audioBlob && !isRecording && answer.length === 0 && (
+              <button
+                onClick={() => transcribeAudio()}
+                disabled={isTranscribing}
+                className="flex items-center space-x-2 px-4 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition-colors disabled:opacity-50"
+              >
+                {isTranscribing ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-purple-700 border-t-transparent rounded-full animate-spin" />
+                    <span>Transcribing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-4 h-4" />
+                    <span>Retry Transcription</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <span className="text-sm text-gray-500">
               {answer.length} characters
+              {isAudioMode && (
+                <span className="ml-2 text-blue-600">
+                  ({useBrowserSpeech ? 'Live Speech' : 'Audio Mode'})
+                </span>
+              )}
+              {isTranscribing && (
+                <span className="ml-2 text-purple-600 animate-pulse">
+                  Converting audio...
+                </span>
+              )}
             </span>
           </div>
           
           <button
             onClick={analyzeAnswer}
-            disabled={isLoading || !answer.trim()}
+            disabled={isLoading || !answer.trim() || isRecording || isTranscribing}
             className="flex items-center space-x-2 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
           >
             {isLoading ? (
