@@ -27,7 +27,7 @@ Pull requests are the best way to propose changes to the codebase. We actively w
 
 1. **Clone your fork:**
    ```bash
-   git clone https://github.com/your-username/HireSense.git
+   git clone https://github.com/gupta-nu/HireSense.git
    cd HireSense
    ```
 

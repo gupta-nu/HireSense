@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { InterviewQuestion, InterviewFeedback } from '@/types/interview';
 import { getRandomQuestion } from '@/lib/interview-utils';
-import { Mic, MicOff, Send, RefreshCw, Clock, BarChart3, Volume2 } from 'lucide-react';
+import { Mic, MicOff, Send, RefreshCw, Clock, BarChart3, Volume2, Building } from 'lucide-react';
 import ProgressDashboard from './ProgressDashboard';
 
 // Declare global interface for speech recognition
@@ -12,6 +13,18 @@ declare global {
     SpeechRecognition: unknown;
     webkitSpeechRecognition: unknown;
   }
+}
+
+interface CustomInterviewData {
+  companyName: string;
+  positionTitle: string;
+  customQuestions: string[];
+  focusAreas: string[];
+  preparationContext: {
+    culture: string[];
+    values: string[];
+    keyRequirements: string[];
+  };
 }
 
 interface InterviewSimulatorProps {
@@ -32,6 +45,9 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
   const [isAudioMode, setIsAudioMode] = useState(false);
   const [showProgress, setShowProgress] = useState(false);
   const [useBrowserSpeech, setUseBrowserSpeech] = useState(false);
+  const [customInterviewData, setCustomInterviewData] = useState<CustomInterviewData | null>(null);
+  const [customQuestionIndex, setCustomQuestionIndex] = useState(0);
+  const [isCustomMode, setIsCustomMode] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -40,13 +56,46 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
 
   const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
+  // Check for custom interview data from research agent
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const mode = urlParams.get('mode');
+    
+    if (mode === 'custom') {
+      const customData = localStorage.getItem('customInterviewData');
+      if (customData) {
+        try {
+          const parsedData: CustomInterviewData = JSON.parse(customData);
+          setCustomInterviewData(parsedData);
+          setIsCustomMode(true);
+          setCustomQuestionIndex(0);
+        } catch (error) {
+          console.error('Failed to parse custom interview data:', error);
+        }
+      }
+    }
+  }, []);
+
   // Initialize question and start session timer
   useEffect(() => {
     if (!currentQuestion) {
-      setCurrentQuestion(initialQuestion || getRandomQuestion());
+      if (isCustomMode && customInterviewData) {
+        // Create custom question from research data
+        const questionText = customInterviewData.customQuestions[customQuestionIndex] || 'Tell me about yourself.';
+        const customQuestion: InterviewQuestion = {
+          id: `custom-${customQuestionIndex}`,
+          category: 'behavioral',
+          difficulty: 'medium',
+          question: questionText,
+          tags: customInterviewData.focusAreas
+        };
+        setCurrentQuestion(customQuestion);
+      } else {
+        setCurrentQuestion(initialQuestion || getRandomQuestion());
+      }
       setSessionStartTime(new Date());
     }
-  }, [initialQuestion, currentQuestion]);
+  }, [initialQuestion, currentQuestion, isCustomMode, customInterviewData, customQuestionIndex]);
 
   // Timer for answer duration
   useEffect(() => {
@@ -127,26 +176,7 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
       return;
     }
 
-    const recognition = new (SpeechRecognitionClass as new() => {
-      continuous: boolean;
-      interimResults: boolean;
-      lang: string;
-      onstart: () => void;
-      onresult: (event: { 
-        resultIndex: number; 
-        results: { 
-          length: number; 
-          [key: number]: { 
-            isFinal: boolean; 
-            [key: number]: { transcript: string } 
-          } 
-        } 
-      }) => void;
-      onerror: (event: { error: string }) => void;
-      onend: () => void;
-      start: () => void;
-      stop: () => void;
-    })();
+    const recognition = new (SpeechRecognitionClass as any)();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = 'en-US';
@@ -159,7 +189,7 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
       }
     };
 
-    recognition.onresult = (event: { resultIndex: number; results: { length: number; [key: number]: { isFinal: boolean; [key: number]: { transcript: string } } } }) => {
+    recognition.onresult = (event: any) => {
       let transcript = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (event.results[i].isFinal) {
@@ -327,7 +357,28 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
   };
 
   const getNewQuestion = () => {
-    setCurrentQuestion(getRandomQuestion());
+    if (isCustomMode && customInterviewData) {
+      // Move to next custom question
+      const nextIndex = customQuestionIndex + 1;
+      if (nextIndex < customInterviewData.customQuestions.length) {
+        setCustomQuestionIndex(nextIndex);
+        const questionText = customInterviewData.customQuestions[nextIndex];
+        const customQuestion: InterviewQuestion = {
+          id: `custom-${nextIndex}`,
+          category: 'behavioral',
+          difficulty: 'medium',
+          question: questionText,
+          tags: customInterviewData.focusAreas
+        };
+        setCurrentQuestion(customQuestion);
+      } else {
+        // End of custom questions, show completion message
+        alert(`🎉 Custom Interview Complete!\n\nYou've completed all ${customInterviewData.customQuestions.length} questions for ${customInterviewData.positionTitle} at ${customInterviewData.companyName}.\n\nGreat job preparing for your interview!`);
+        return;
+      }
+    } else {
+      setCurrentQuestion(getRandomQuestion());
+    }
     setAnswer('');
     setFeedback(null);
     setTimer(0);
@@ -366,6 +417,12 @@ export default function InterviewSimulator({ initialQuestion, userId }: Intervie
         <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Interview Coach</h1>
         <p className="text-gray-600">Practice interviews and get instant AI-powered feedback</p>
         <div className="flex items-center justify-center gap-4 mt-3">
+          {isCustomMode && customInterviewData && (
+            <div className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800">
+              <Building className="w-4 h-4 mr-1" />
+              {customInterviewData.companyName} - {customInterviewData.positionTitle} ({customQuestionIndex + 1}/{customInterviewData.customQuestions.length})
+            </div>
+          )}
           {isDemoMode && (
             <div className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
               Demo Mode - Using simulated AI feedback
